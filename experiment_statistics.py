@@ -12,6 +12,11 @@ from optimizer.evaluator import evaluate_schedule
 
 
 RUNS = 5
+DATASETS = [
+    ("Малый", 3, 8, 5, 9),
+    ("Средний", 10, 20, 10, 60),
+    ("Большой", 30, 50, 20, 180)
+]
 
 
 def run_algorithm(name, data):
@@ -144,28 +149,49 @@ def run_experiment(name, groups_count, teachers_count,
     )
     print("-" * 110)
 
+    summary = {}
     for algorithm, values in results.items():
         if not values:
+            summary[algorithm] = None
             print(f"{algorithm:<12}Нет успешных запусков")
             continue
 
         scores = [item[0] for item in values]
         times = [item[1] for item in values]
 
+        mean_score = statistics.mean(scores)
+        score_std = get_std(scores)
+        mean_time = statistics.mean(times)
+        time_std = get_std(times)
+        summary[algorithm] = {
+            "mean_score": mean_score,
+            "score_std": score_std,
+            "mean_time": mean_time,
+            "time_std": time_std
+        }
         print(
             f"{algorithm:<12}"
             f"{len(values):>5}/{RUNS:<4}"
-            f"{statistics.mean(scores):>17.2f}"
-            f"{get_std(scores):>16.2f}"
+            f"{mean_score:>17.2f}"
+            f"{score_std:>16.2f}"
             f"{min(scores):>10}"
             f"{max(scores):>10}"
-            f"{statistics.mean(times):>17.4f}"
-            f"{get_std(times):>17.4f}"
+            f"{mean_time:>17.4f}"
+            f"{time_std:>17.4f}"
         )
 
     print("-" * 110)
+    return summary
 
 
-run_experiment("Малый", 3, 8, 5, 9)
-run_experiment("Средний", 10, 20, 10, 60)
-run_experiment("Большой", 30, 50, 20, 180)
+def run_all_experiments():
+    return {
+        name: run_experiment(name, groups, teachers, rooms, lessons)
+        for name, groups, teachers, rooms, lessons in DATASETS
+    }
+
+
+if __name__ == "__main__":
+    from experiment_graphs import save_graphs
+
+    save_graphs(run_all_experiments())

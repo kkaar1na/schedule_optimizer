@@ -1,4 +1,6 @@
 
+from sqlalchemy import func, select
+
 from database import SessionLocal
 
 from db_models import (
@@ -6,7 +8,8 @@ from db_models import (
     GroupDB,
     RoomDB,
     SubjectDB,
-    LessonDB
+    LessonDB,
+    ScheduleDB
 )
 
 from models.teacher import Teacher
@@ -74,3 +77,53 @@ def load_data_from_database():
 
     finally:
         session.close()
+
+
+def save_schedule(algorithm, status, schedule, metrics):
+    with SessionLocal.begin() as session:
+        saved = ScheduleDB(
+            algorithm=algorithm, status=status, schedule=schedule, metrics=metrics
+        )
+        session.add(saved)
+        session.flush()
+        schedule_id = saved.id
+
+    return schedule_id
+
+
+def load_schedule(schedule_id):
+    with SessionLocal() as session:
+        saved = session.get(ScheduleDB, schedule_id)
+        if saved is None:
+            return None
+
+        return {
+            "schedule_id": saved.id,
+            "algorithm": saved.algorithm,
+            "status": saved.status,
+            "schedule": saved.schedule,
+            "metrics": saved.metrics,
+            "created_at": saved.created_at
+        }
+
+
+def list_saved_schedules(limit, before_id):
+    query = select(
+        ScheduleDB.id.label("schedule_id"),
+        ScheduleDB.algorithm,
+        ScheduleDB.status,
+        ScheduleDB.created_at,
+        ScheduleDB.metrics["score"].as_integer().label("score"),
+        func.jsonb_array_length(ScheduleDB.schedule).label("lesson_count")
+    ).order_by(ScheduleDB.id.desc()).limit(limit + 1)
+    if before_id is not None:
+        query = query.where(ScheduleDB.id < before_id)
+
+    with SessionLocal() as session:
+        rows = session.execute(query).mappings().all()
+
+    items = [dict(row) for row in rows[:limit]]
+    return {
+        "items": items,
+        "next_before_id": items[-1]["schedule_id"] if len(rows) > limit else None
+    }

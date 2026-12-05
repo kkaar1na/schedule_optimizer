@@ -1,1 +1,9 @@
 ortools
+alembic
+fastapi
+matplotlib
+psycopg[binary]
+pydantic
+python-dotenv
+SQLAlchemy
+uvicorn

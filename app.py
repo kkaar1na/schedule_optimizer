@@ -1,9 +1,15 @@
 
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pathlib import Path
 from typing import Literal
 
-from database_service import load_data_from_database
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from database_service import (
+    list_saved_schedules, load_data_from_database, load_schedule, save_schedule
+)
 
 from optimizer.greedy import GreedyOptimizer
 from optimizer.genetic import GeneticOptimizer
@@ -14,6 +20,8 @@ from optimizer.evaluator import evaluate_schedule
 
 DAYS_COUNT = 5
 SLOTS_PER_DAY = 6
+PROJECT_DIR = Path(__file__).resolve().parent
+STATIC_DIR = PROJECT_DIR / "static"
 
 
 app = FastAPI(
@@ -21,19 +29,24 @@ app = FastAPI(
     description="Система автоматического составления расписания",
     version="1.0.0"
 )
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 class ScheduleRequest(BaseModel):
     algorithm: Literal["greedy", "genetic", "cp_sat"] = "cp_sat"
 
 
-@app.get("/")
+@app.get("/", include_in_schema=False)
 def home():
-    return {
-        "message": "University Schedule Optimizer API",
-        "status": "работает",
-        "docs": "/docs"
-    }
+    return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+
+
+@app.get("/experiment-graphs/{metric}.png", include_in_schema=False)
+def experiment_graph(metric: Literal["quality", "time"]):
+    path = PROJECT_DIR / f"{metric}_comparison.png"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="График ещё не построен")
+    return FileResponse(path, media_type="image/png")
 
 
 @app.get("/data")
@@ -198,20 +211,51 @@ def generate_schedule(request: ScheduleRequest):
         )
 
     metrics = evaluate_schedule(schedule, lessons)
-
-    schedule_result = [
-        {
+    lessons_by_id = {lesson.id: lesson for lesson in lessons}
+    subject_names = {subject.id: subject.name for subject in subjects}
+    teacher_names = {teacher.id: teacher.name for teacher in teachers}
+    group_names = {group.id: group.name for group in groups}
+    room_names = {room.id: room.name for room in rooms}
+    ordered_schedule = sorted(
+        schedule, key=lambda item: (item.day, item.time_slot, item.lesson_id)
+    )
+    schedule_result = []
+    for item in ordered_schedule:
+        lesson = lessons_by_id[item.lesson_id]
+        schedule_result.append({
             "lesson_id": item.lesson_id,
             "day": item.day + 1,
             "time_slot": item.time_slot + 1,
-            "room_id": item.room_id
-        }
-        for item in schedule
-    ]
+            "room_id": item.room_id,
+            "subject": subject_names[lesson.subject_id],
+            "teacher": teacher_names[lesson.teacher_id],
+            "group_id": lesson.group_id,
+            "group": group_names[lesson.group_id],
+            "room": room_names[item.room_id],
+            "duration": lesson.duration
+        })
 
+    schedule_id = save_schedule(algorithm, status, schedule_result, metrics)
     return {
+        "schedule_id": schedule_id,
         "algorithm": algorithm,
         "status": status,
         "schedule": schedule_result,
         "metrics": metrics
     }
+
+
+@app.get("/schedules")
+def get_schedules(
+    limit: int = Query(default=10, ge=1, le=50),
+    before_id: int | None = Query(default=None, ge=1, le=2147483647)
+):
+    return list_saved_schedules(limit, before_id)
+
+
+@app.get("/schedules/{schedule_id}")
+def get_schedule(schedule_id: int):
+    saved_schedule = load_schedule(schedule_id)
+    if saved_schedule is None:
+        raise HTTPException(status_code=404, detail="Расписание не найдено")
+    return saved_schedule
