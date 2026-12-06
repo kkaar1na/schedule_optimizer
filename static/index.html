@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Расписание занятий</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/schedule.js" defer></script>
+</head>
+<body>
+    <header class="page-header">
+        <div class="container">
+            <h1>Расписание занятий</h1>
+            <nav aria-label="Разделы">
+                <a href="#schedule">Расписание</a>
+                <a href="#saved">История</a>
+                <a href="#comparison">Сравнение алгоритмов</a>
+                <a href="/docs">API</a>
+            </nav>
+        </div>
+    </header>
+    <main class="container">
+        <section id="schedule" class="panel" aria-labelledby="schedule-title">
+            <h2 id="schedule-title">Составить расписание</h2>
+            <form id="generator" class="controls">
+                <label for="algorithm">
+                    Алгоритм
+                    <select id="algorithm" name="algorithm">
+                        <option value="cp_sat">CP-SAT (OR-Tools)</option>
+                        <option value="greedy">Жадный алгоритм</option>
+                        <option value="genetic">Генетический алгоритм</option>
+                    </select>
+                </label>
+                <button type="submit" id="generateButton">Сгенерировать расписание</button>
+            </form>
+            <details class="sources">
+                <summary>Исходные данные</summary>
+                <p id="sourceStatus" role="status">Загружаем данные…</p>
+                <dl id="sourceCounts" class="metrics" hidden></dl>
+            </details>
+            <p id="status" role="status"></p>
+        </section>
+        <section id="result" class="panel result" aria-labelledby="result-title" hidden>
+            <h2 id="result-title" tabindex="-1">Готовое расписание</h2>
+            <p id="resultDetails" class="muted"></p>
+            <dl class="metrics">
+                <div><dt>Общая оценка</dt><dd id="score"></dd></div>
+                <div><dt>Всего занятий</dt><dd id="lessonCount"></dd></div>
+                <div><dt>Окон у групп</dt><dd id="groupWindows"></dd></div>
+                <div><dt>Окон у преподавателей</dt><dd id="teacherWindows"></dd></div>
+                <div><dt>Учебных дней</dt><dd id="daysCount"></dd></div>
+            </dl>
+            <div class="controls result-controls">
+                <label for="groupFilter">
+                    Группа
+                    <select id="groupFilter"></select>
+                </label>
+                <label for="dayFilter">
+                    День недели
+                    <select id="dayFilter">
+                        <option value="">Вся неделя</option>
+                        <option value="1">Понедельник</option>
+                        <option value="2">Вторник</option>
+                        <option value="3">Среда</option>
+                        <option value="4">Четверг</option>
+                        <option value="5">Пятница</option>
+                    </select>
+                </label>
+                <label for="scheduleView">
+                    Вид расписания
+                    <select id="scheduleView">
+                        <option value="week">Неделя</option>
+                        <option value="list">Список занятий</option>
+                    </select>
+                </label>
+            </div>
+            <p id="filterStatus" class="muted filter-status" role="status"></p>
+            <p id="weekHint" class="muted week-hint" hidden>Прокрутите сетку вправо или выберите один день.</p>
+            <div id="weekView" class="table-wrapper" tabindex="0" role="region" aria-label="Недельная сетка">
+                <table class="week-table" aria-label="Расписание по дням и парам">
+                    <thead id="weekHead"></thead>
+                    <tbody id="weekBody"></tbody>
+                </table>
+            </div>
+            <div id="listView" class="table-wrapper" tabindex="0" role="region" aria-label="Список занятий" hidden>
+                <table aria-label="Список занятий">
+                    <thead>
+                        <tr>
+                            <th scope="col">День недели</th>
+                            <th scope="col">Пара</th>
+                            <th scope="col">Предмет</th>
+                            <th scope="col">Преподаватель</th>
+                            <th scope="col">Группа</th>
+                            <th scope="col">Аудитория</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scheduleTable"></tbody>
+                </table>
+            </div>
+        </section>
+        <section id="saved" class="panel" aria-labelledby="saved-title">
+            <h2 id="saved-title">Сохранённые расписания</h2>
+            <p id="historyStatus" class="muted" role="status">Загружаем историю…</p>
+            <div id="historyView" class="table-wrapper" tabindex="0" role="region" aria-label="История расписаний" hidden>
+                <table aria-labelledby="saved-title">
+                    <thead>
+                        <tr>
+                            <th scope="col">Расписание</th>
+                            <th scope="col">Дата и время</th>
+                            <th scope="col">Алгоритм</th>
+                            <th scope="col">Занятий</th>
+                            <th scope="col">Оценка</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyRows"></tbody>
+                </table>
+            </div>
+            <button id="historyMore" class="secondary" type="button" hidden>Показать ещё</button>
+        </section>
+        <section id="comparison" class="panel" aria-labelledby="comparison-title">
+            <h2 id="comparison-title">Сравнение алгоритмов</h2>
+            <p class="muted">Графики показывают средние результаты пяти запусков на наборах из 9, 60 и 180 занятий. Чем меньше оценка, тем лучше.</p>
+            <div class="graphs">
+                <figure>
+                    <figcaption>Качество расписаний</figcaption>
+                    <a href="/experiment-graphs/quality.png">
+                        <img src="/experiment-graphs/quality.png" loading="lazy" width="4500" height="1500" alt="График оценки качества по алгоритмам и размерам наборов">
+                    </a>
+                    <p class="muted graph-error" hidden>График качества пока недоступен.</p>
+                </figure>
+                <figure>
+                    <figcaption>Время выполнения</figcaption>
+                    <a href="/experiment-graphs/time.png">
+                        <img src="/experiment-graphs/time.png" loading="lazy" width="4500" height="1500" alt="График среднего времени выполнения по алгоритмам и размерам наборов">
+                    </a>
+                    <p class="muted graph-error" hidden>График времени пока недоступен.</p>
+                </figure>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

@@ -1,0 +1,137 @@
+:root {
+    font: 16px/1.55 system-ui, sans-serif;
+    color: #18263e;
+    background: #f3f6fb;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+
+.container {
+    width: min(calc(100% - 2rem), 70rem);
+    margin-inline: auto;
+}
+
+.page-header {
+    padding: 2.25rem 0;
+    color: white;
+    background: linear-gradient(115deg, #183775, #2858a6);
+}
+
+h1, h2, p, figure { margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; }
+h2 { font-size: 1.4rem; }
+nav { display: flex; flex-wrap: wrap; column-gap: 1.2rem; margin-top: .75rem; }
+nav a { padding-block: .4rem; color: #e8efff; text-underline-offset: .23em; }
+nav a:hover { color: white; }
+nav a:focus-visible { outline-color: white; }
+main { padding-block: 1.5rem 3rem; }
+
+.panel {
+    padding: clamp(1rem, 4vw, 1.6rem);
+    border: 1px solid #dce4f0;
+    border-radius: 1rem;
+    background: white;
+}
+
+.panel + .panel { margin-top: 1rem; }
+.panel { scroll-margin-top: 1rem; }
+.panel h2 + .controls { margin-top: .85rem; }
+.muted { color: #405475; }
+.muted:not(:empty) { margin-top: .3rem; }
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 1rem;
+}
+
+label { flex: 1 1 18rem; font-weight: 600; }
+select, button {
+    min-height: 2.9rem;
+    padding: .5rem .85rem;
+    border-radius: .5rem;
+    font: inherit;
+}
+
+select {
+    display: block;
+    width: 100%;
+    margin-top: .35rem;
+    border: 1px solid #aab9ce;
+    color: inherit;
+    background: white;
+}
+
+button {
+    border: 0;
+    background: #2456a3;
+    color: white;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+button:hover:not(:disabled) { background: #1b4382; }
+button:disabled { opacity: .65; cursor: wait; }
+:focus-visible { outline: 3px solid #567ee4; outline-offset: 3px; }
+
+.sources { margin-top: 1rem; }
+.sources summary { width: fit-content; font-weight: 600; cursor: pointer; }
+.sources p:not(:empty) { margin-top: .5rem; }
+.sources .metrics { margin-bottom: 0; }
+#status:not(:empty) { margin-top: .85rem; }
+#status[data-state="error"] { color: #a01926; }
+#status[data-state="success"] { color: #17613e; }
+
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: .75rem;
+    margin-block: 1rem 1.4rem;
+}
+
+.metrics div { padding: .65rem .8rem; border-radius: .5rem; background: #eef4ff; }
+.metrics dt { font-size: .85rem; color: #405475; }
+.metrics dd { margin: .1rem 0 0; font-weight: 700; font-size: 1.4rem; }
+.result-controls { margin-bottom: .65rem; }
+.result-controls label { flex: 1 1 12rem; max-width: 18rem; }
+.filter-status { margin-bottom: .55rem; font-size: .9rem; }
+.week-hint { display: none; font-size: .85rem; }
+.table-wrapper { overflow-x: auto; margin-top: .75rem; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: .7rem .8rem; border-bottom: 1px solid #e2e9f3; }
+th { background: #edf2fa; white-space: nowrap; }
+tbody tr:nth-child(even) { background: #f8faff; }
+
+.week-table { min-width: 49rem; table-layout: fixed; }
+.week-table.single-day { min-width: 0; }
+.week-table th:first-child {
+    width: 3.75rem;
+    position: sticky;
+    left: 0;
+    text-align: center;
+}
+.week-table td { padding: .4rem; border-inline-end: 1px solid #e2e9f3; vertical-align: top; color: #536884; }
+.lesson-card { padding: .55rem; background: #eaf2ff; border-radius: .4rem; overflow-wrap: anywhere; }
+.lesson-card + .lesson-card { margin-top: .35rem; }
+.lesson-card strong { display: block; font-size: .88rem; color: #18263e; }
+.lesson-card span { display: block; font-size: .8rem; color: #405475; }
+
+.secondary { margin-top: .75rem; background: #eaf0fa; color: #173e78; }
+.secondary:hover:not(:disabled) { background: #dce8fa; }
+.graphs { display: grid; gap: .9rem; margin-top: 1rem; }
+.graphs figure { padding: .85rem; border: 1px solid #dce4f0; border-radius: .6rem; }
+.graphs figcaption { margin-bottom: .5rem; font-weight: 650; }
+.graphs img { display: block; width: 100%; height: auto; }
+.table-wrapper a { color: #2456a3; }
+
+@media (max-width: 37rem) {
+    .controls button { width: 100%; }
+    .result-controls label { max-width: none; }
+}
+
+@media (max-width: 54rem) {
+    .week-hint { display: block; }
+}
