@@ -2,8 +2,8 @@ from logging.config import fileConfig
 
 from alembic import context
 
-from database import engine, Base
-import db_models
+from db.session import engine, Base
+import db.models  # noqa: F401
 
 
 config = context.config

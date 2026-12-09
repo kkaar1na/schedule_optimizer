@@ -1,87 +1,61 @@
+import argparse
+from pathlib import Path
 
-from database import SessionLocal
-from db_models import TeacherDB, GroupDB, RoomDB, SubjectDB, LessonDB
-
-from data.sample_data import (
-    teachers,
-    groups,
-    rooms,
-    subjects,
-    lessons
-)
+from config import settings
+from db.repository import create_dataset, replace_input_data
+from data.institute_loader import load_institute_data
 
 
-def seed_database():
-    session = SessionLocal()
+DEFAULT_INSTITUTE_DIR = settings.institute_data_dir
 
-    try:
-        session.query(LessonDB).delete()
-        session.query(TeacherDB).delete()
-        session.query(GroupDB).delete()
-        session.query(RoomDB).delete()
-        session.query(SubjectDB).delete()
 
-        for teacher in teachers:
-            session.add(
-                TeacherDB(
-                    id=teacher.id,
-                    name=teacher.name,
-                    available_slots=[
-                        list(slot) for slot in teacher.available_slots
-                    ]
-                )
-            )
+def get_schedule_settings() -> tuple[int, int]:
+    return settings.days_count, settings.slots_per_day
 
-        for group in groups:
-            session.add(
-                GroupDB(
-                    id=group.id,
-                    name=group.name,
-                    students_count=group.students_count
-                )
-            )
 
-        for room in rooms:
-            session.add(
-                RoomDB(
-                    id=room.id,
-                    name=room.name,
-                    capacity=room.capacity,
-                    equipment=list(room.equipment)
-                )
-            )
+def seed_database(data_dir: str | Path | None = None):
+    days_count, slots_per_day = get_schedule_settings()
+    target_dir = Path(data_dir) if data_dir is not None else DEFAULT_INSTITUTE_DIR
+    teachers, groups, rooms, subjects, lessons = load_institute_data(
+        target_dir,
+        days_count=days_count,
+        slots_per_day=slots_per_day
+    )
 
-        for subject in subjects:
-            session.add(
-                SubjectDB(
-                    id=subject.id,
-                    name=subject.name,
-                    required_equipment=list(subject.required_equipment)
-                )
-            )
+    replace_input_data(teachers, groups, rooms, subjects, lessons)
+    create_dataset(
+        name=f"Начальный сценарий ({target_dir.name})",
+        groups_csv=(target_dir / "groups.csv").read_text(encoding="utf-8"),
+        rooms_csv=(target_dir / "rooms.csv").read_text(encoding="utf-8"),
+        teachers_csv=(target_dir / "teachers.csv").read_text(encoding="utf-8"),
+        curriculum_txt=(target_dir / "curriculum.txt").read_text(encoding="utf-8"),
+        days_count=days_count,
+        slots_per_day=slots_per_day,
+        activate=True
+    )
 
-        for lesson in lessons:
-            session.add(
-                LessonDB(
-                    id=lesson.id,
-                    subject_id=lesson.subject_id,
-                    group_id=lesson.group_id,
-                    teacher_id=lesson.teacher_id,
-                    duration=lesson.duration
-                )
-            )
+    print(
+        f"Данные из {target_dir} успешно загружены в PostgreSQL: "
+        f"групп={len(groups)}, преподавателей={len(teachers)}, "
+        f"аудиторий={len(rooms)}, предметов={len(subjects)}, "
+        f"занятий={len(lessons)}"
+    )
 
-        session.commit()
 
-        print("Данные успешно загружены в PostgreSQL")
-
-    except Exception:
-        session.rollback()
-        raise
-
-    finally:
-        session.close()
+def main():
+    parser = argparse.ArgumentParser(
+        description="Загрузка исходных данных расписания в PostgreSQL"
+    )
+    parser.add_argument(
+        "--dir",
+        dest="data_dir",
+        default=None,
+        help="Директория с файлами groups.csv, rooms.csv, teachers.csv, curriculum.txt "
+             "(по умолчанию data/institute)"
+    )
+    args = parser.parse_args()
+    seed_database(data_dir=args.data_dir)
 
 
 if __name__ == "__main__":
-    seed_database()
+    main()

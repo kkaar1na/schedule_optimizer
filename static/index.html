@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Расписание занятий</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="/static/styles.css">
-    <script src="/static/schedule.js" defer></script>
+    <link rel="stylesheet" href="/static/styles.css?v=3">
+    <script src="/static/schedule.js?v=3" defer></script>
 </head>
 <body>
     <header class="page-header">
@@ -14,6 +14,7 @@
             <h1>Расписание занятий</h1>
             <nav aria-label="Разделы">
                 <a href="#schedule">Расписание</a>
+                <a href="#importPanel" id="navImportLink">Входные данные</a>
                 <a href="#saved">История</a>
                 <a href="#comparison">Сравнение алгоритмов</a>
                 <a href="/docs">API</a>
@@ -33,28 +34,260 @@
                     </select>
                 </label>
                 <button type="submit" id="generateButton">Сгенерировать расписание</button>
+                <button type="button" id="openImportButton" class="secondary inline-action">Новые входные данные</button>
             </form>
+            <details class="params-panel">
+                <summary>Параметры оптимизации и ограничения</summary>
+                <div class="params-grid">
+                    <label for="paramDaysCount">
+                        Дней в неделе
+                        <input id="paramDaysCount" type="number" min="1" max="7" value="5">
+                    </label>
+                    <label for="paramSlotsPerDay">
+                        Пар в день
+                        <input id="paramSlotsPerDay" type="number" min="1" max="10" value="6">
+                    </label>
+                    <label for="paramTimeLimit">
+                        Лимит CP-SAT (сек)
+                        <input id="paramTimeLimit" type="number" min="1" max="300" value="60">
+                    </label>
+                    <label for="paramMaxLessonsPerDay">
+                        Макс. пар в день (0 — без лимита)
+                        <input id="paramMaxLessonsPerDay" type="number" min="0" max="10" value="5">
+                    </label>
+                    <label for="paramMaxSameSubject">
+                        Макс. пар 1 предмета в день (0 — без лимита)
+                        <input id="paramMaxSameSubject" type="number" min="0" max="6" value="2">
+                    </label>
+                    <label for="paramWeightGroupWindows">
+                        Вес: окна студентов
+                        <input id="paramWeightGroupWindows" type="number" min="0" max="20" value="3">
+                    </label>
+                    <label for="paramWeightTeacherWindows">
+                        Вес: окна преподавателей
+                        <input id="paramWeightTeacherWindows" type="number" min="0" max="20" value="2">
+                    </label>
+                    <label for="paramWeightDaysCount">
+                        Вес: учебные дни
+                        <input id="paramWeightDaysCount" type="number" min="0" max="20" value="1">
+                    </label>
+                    <label for="paramWeightSingleLessonDay">
+                        Вес: дни с 1 парой
+                        <input id="paramWeightSingleLessonDay" type="number" min="0" max="20" value="2">
+                    </label>
+                    <label for="paramWeightLoadImbalance">
+                        Вес: неравномерность дней
+                        <input id="paramWeightLoadImbalance" type="number" min="0" max="20" value="1">
+                    </label>
+                    <label for="paramWeightRoomWaste">
+                        Вес: избыток вместимости
+                        <input id="paramWeightRoomWaste" type="number" min="0" max="20" value="1">
+                    </label>
+                    <label for="scheduleNameInput">
+                        Название версии (опционально)
+                        <input id="scheduleNameInput" type="text" maxlength="150" placeholder="Например: Осень 2026 — вариант 1">
+                    </label>
+                    <label for="scheduleCommentInput" class="param-wide">
+                        Комментарий (опционально)
+                        <input id="scheduleCommentInput" type="text" maxlength="500" placeholder="Заметка для диспетчера">
+                    </label>
+                </div>
+            </details>
             <details class="sources">
-                <summary>Исходные данные</summary>
+                <summary>Исходные данные и сценарии</summary>
+                <div class="controls" id="datasetControls" hidden style="margin-top:.65rem;">
+                    <label for="datasetSelect">
+                        Сценарий / Семестр
+                        <select id="datasetSelect"></select>
+                    </label>
+                    <button type="button" id="activateDatasetButton" class="secondary inline-action">Переключить сценарий</button>
+                </div>
                 <p id="sourceStatus" role="status">Загружаем данные…</p>
                 <dl id="sourceCounts" class="metrics" hidden></dl>
             </details>
             <p id="status" role="status"></p>
         </section>
+        <section id="importPanel" class="panel import-panel" aria-labelledby="import-title" hidden>
+            <div class="import-header">
+                <div>
+                    <h2 id="import-title" tabindex="-1">Загрузка новых входных данных</h2>
+                    <p class="muted">Заполните 4 шага вручную или загрузите файлы, затем нажмите «Сохранить и составить расписание».</p>
+                </div>
+                <div class="import-header-actions">
+                    <button type="button" id="loadTemplateButton" class="secondary inline-action">Заполнить примером</button>
+                    <button type="button" id="closeImportButton" class="secondary inline-action">Закрыть</button>
+                </div>
+            </div>
+            <label class="textarea-label" for="datasetNameInput">
+                Название сценария / семестра (опционально)
+                <input id="datasetNameInput" type="text" maxlength="150" placeholder="Например: Осень 2026 — Институт ИТ">
+            </label>
+            <div class="step-tabs" role="tablist" aria-label="Шаги загрузки данных">
+                <button type="button" class="step-tab active" role="tab" aria-selected="true" data-step="0">
+                    <span class="step-badge">1</span> Группы
+                </button>
+                <button type="button" class="step-tab" role="tab" aria-selected="false" data-step="1">
+                    <span class="step-badge">2</span> Аудитории
+                </button>
+                <button type="button" class="step-tab" role="tab" aria-selected="false" data-step="2">
+                    <span class="step-badge">3</span> Преподаватели
+                </button>
+                <button type="button" class="step-tab" role="tab" aria-selected="false" data-step="3">
+                    <span class="step-badge">4</span> Учебный план
+                </button>
+            </div>
+            <div class="step-panels">
+                <div class="step-panel" data-step-panel="0">
+                    <div class="format-guide">
+                        <strong>Формат файла <code>groups.csv</code> (разделитель <code>;</code>):</strong>
+                        <p>Первая строка — заголовок <code>group;program;course;students_count</code>. Курс от 1 до 6, численность больше 0.</p>
+                        <pre>group;program;course;students_count
+КН-101;02.03.01 (КН);1;25
+КН-102;02.03.01 (КН);1;24</pre>
+                    </div>
+                    <div class="file-row">
+                        <label class="file-upload">
+                            Загрузить файл groups.csv
+                            <input type="file" accept=".csv,.txt" data-file-target="groupsInput">
+                        </label>
+                        <span class="muted file-name" data-file-name="groupsInput"></span>
+                    </div>
+                    <label class="textarea-label" for="groupsInput">
+                        Список групп (CSV)
+                        <textarea id="groupsInput" rows="8" spellcheck="false" placeholder="group;program;course;students_count&#10;КН-101;02.03.01 (КН);1;25"></textarea>
+                    </label>
+                </div>
+                <div class="step-panel" data-step-panel="1" hidden>
+                    <div class="format-guide">
+                        <strong>Формат файла <code>rooms.csv</code> (разделитель <code>;</code>):</strong>
+                        <p>Заголовок <code>room;capacity;type</code>. Типы аудиторий: <code>лекция</code>, <code>комп</code>, <code>обычная</code> (можно через запятую, например <code>лекция, проектор</code>).</p>
+                        <pre>room;capacity;type
+Ауд. 101;100;лекция
+Ауд. 201;30;комп
+Ауд. 301;30;обычная</pre>
+                    </div>
+                    <div class="file-row">
+                        <label class="file-upload">
+                            Загрузить файл rooms.csv
+                            <input type="file" accept=".csv,.txt" data-file-target="roomsInput">
+                        </label>
+                        <span class="muted file-name" data-file-name="roomsInput"></span>
+                    </div>
+                    <label class="textarea-label" for="roomsInput">
+                        Список аудиторий (CSV)
+                        <textarea id="roomsInput" rows="8" spellcheck="false" placeholder="room;capacity;type&#10;Ауд. 101;100;лекция"></textarea>
+                    </label>
+                </div>
+                <div class="step-panel" data-step-panel="2" hidden>
+                    <div class="format-guide">
+                        <strong>Формат файла <code>teachers.csv</code> (разделитель <code>;</code>):</strong>
+                        <p>Заголовок <code>teacher;subjects;unavailable_days</code>. Предметы указываются через запятую; <code>unavailable_days</code> — необязательная колонка с номерами недоступных дней (например <code>5</code> или <code>5,6</code>).</p>
+                        <pre>teacher;subjects;unavailable_days
+Иванов И.И.;Математический анализ, Линейная алгебра;
+Смирнова А.В.;Программирование на Python, Алгоритмы и структуры данных;5</pre>
+                    </div>
+                    <div class="file-row">
+                        <label class="file-upload">
+                            Загрузить файл teachers.csv
+                            <input type="file" accept=".csv,.txt" data-file-target="teachersInput">
+                        </label>
+                        <span class="muted file-name" data-file-name="teachersInput"></span>
+                    </div>
+                    <label class="textarea-label" for="teachersInput">
+                        Список преподавателей (CSV)
+                        <textarea id="teachersInput" rows="8" spellcheck="false" placeholder="teacher;subjects;unavailable_days&#10;Иванов И.И.;Математический анализ, Линейная алгебра;"></textarea>
+                    </label>
+                </div>
+                <div class="step-panel" data-step-panel="3" hidden>
+                    <div class="format-guide">
+                        <strong>Формат файла <code>curriculum.txt</code>:</strong>
+                        <p>В <code>[Группа1, Группа2]</code> укажите группы из шага 1 (лекции в блоке из нескольких групп создаются как потоковые). Формат строк: <code>Предмет - кол-во пар - лекция [- длительность]</code> или <code>Предмет - кол-во пар - практика - пк / без пк [- длительность]</code>. Комментарии начинаются с <code>#</code>.</p>
+                        <pre>[КН-101, КН-102]
+Математический анализ - 2 - лекция
+Математический анализ - 2 - практика - без пк
+Программирование на Python - 1 - лекция
+Программирование на Python - 2 - практика - пк</pre>
+                    </div>
+                    <div class="file-row">
+                        <label class="file-upload">
+                            Загрузить файл curriculum.txt
+                            <input type="file" accept=".txt,.csv" data-file-target="curriculumInput">
+                        </label>
+                        <span class="muted file-name" data-file-name="curriculumInput"></span>
+                    </div>
+                    <label class="textarea-label" for="curriculumInput">
+                        Учебный план (TXT)
+                        <textarea id="curriculumInput" rows="10" spellcheck="false" placeholder="[КН-101]&#10;Математический анализ - 2 - лекция&#10;Программирование на Python - 2 - практика - пк"></textarea>
+                    </label>
+                </div>
+            </div>
+            <div class="step-footer">
+                <div class="step-nav">
+                    <button type="button" id="prevStepButton" class="secondary inline-action" hidden>← Назад</button>
+                    <button type="button" id="nextStepButton" class="secondary inline-action">Далее →</button>
+                </div>
+                <div class="import-submit">
+                    <button type="button" id="importOnlyButton" class="secondary inline-action">Только загрузить данные</button>
+                    <button type="button" id="importAndGenerateButton">Сохранить и составить расписание</button>
+                </div>
+            </div>
+            <p id="importStatus" role="status"></p>
+        </section>
         <section id="result" class="panel result" aria-labelledby="result-title" hidden>
-            <h2 id="result-title" tabindex="-1">Готовое расписание</h2>
-            <p id="resultDetails" class="muted"></p>
+            <div class="result-header">
+                <div>
+                    <h2 id="result-title" tabindex="-1">Готовое расписание</h2>
+                    <p id="resultDetails" class="muted"></p>
+                    <p id="resultComment" class="muted" hidden></p>
+                </div>
+                <div class="result-actions">
+                    <button type="button" id="editModeButton" class="secondary inline-action">Режим правки</button>
+                    <button type="button" id="exportXlsxButton" class="secondary inline-action">Excel (.xlsx)</button>
+                    <button type="button" id="printScheduleButton" class="secondary inline-action">Печать / PDF</button>
+                </div>
+            </div>
+            <div id="editToolbar" class="edit-toolbar" hidden>
+                <p id="editStatus" class="muted" role="status">Перетаскивайте карточки занятий между ячейками недели или меняйте аудиторию — конфликты проверяются автоматически.</p>
+                <div class="edit-toolbar-actions">
+                    <button type="button" id="saveEditsButton" class="inline-action" disabled>Сохранить изменения</button>
+                    <button type="button" id="cancelEditsButton" class="secondary inline-action">Отменить правки</button>
+                </div>
+                <ul id="validationErrors" class="validation-errors" hidden></ul>
+            </div>
             <dl class="metrics">
                 <div><dt>Общая оценка</dt><dd id="score"></dd></div>
                 <div><dt>Всего занятий</dt><dd id="lessonCount"></dd></div>
                 <div><dt>Окон у групп</dt><dd id="groupWindows"></dd></div>
                 <div><dt>Окон у преподавателей</dt><dd id="teacherWindows"></dd></div>
                 <div><dt>Учебных дней</dt><dd id="daysCount"></dd></div>
+                <div><dt>Дней с 1 парой</dt><dd id="singleLessonDays"></dd></div>
+                <div><dt>Неравномерность</dt><dd id="loadImbalance"></dd></div>
+                <div><dt>Избыток мест</dt><dd id="roomWaste"></dd></div>
             </dl>
             <div class="controls result-controls">
+                <label for="searchFilter">
+                    Быстрый поиск
+                    <input id="searchFilter" type="search" placeholder="Предмет, преподаватель, группа, аудитория…">
+                </label>
+                <label for="programFilter">
+                    Направление
+                    <select id="programFilter"></select>
+                </label>
+                <label for="courseFilter">
+                    Курс
+                    <select id="courseFilter"></select>
+                </label>
                 <label for="groupFilter">
                     Группа
                     <select id="groupFilter"></select>
+                </label>
+                <label for="teacherFilter">
+                    Преподаватель
+                    <select id="teacherFilter"></select>
+                </label>
+                <label for="roomFilter">
+                    Аудитория
+                    <select id="roomFilter"></select>
                 </label>
                 <label for="dayFilter">
                     День недели
@@ -65,6 +298,7 @@
                         <option value="3">Среда</option>
                         <option value="4">Четверг</option>
                         <option value="5">Пятница</option>
+                        <option value="6">Суббота</option>
                     </select>
                 </label>
                 <label for="scheduleView">
@@ -90,6 +324,7 @@
                             <th scope="col">День недели</th>
                             <th scope="col">Пара</th>
                             <th scope="col">Предмет</th>
+                            <th scope="col">Формат</th>
                             <th scope="col">Преподаватель</th>
                             <th scope="col">Группа</th>
                             <th scope="col">Аудитория</th>
@@ -100,17 +335,23 @@
             </div>
         </section>
         <section id="saved" class="panel" aria-labelledby="saved-title">
-            <h2 id="saved-title">Сохранённые расписания</h2>
+            <div class="saved-header">
+                <h2 id="saved-title">Сохранённые расписания</h2>
+                <button type="button" id="compareSelectedButton" class="secondary inline-action" disabled>Сравнить выбранные (0/2)</button>
+            </div>
             <p id="historyStatus" class="muted" role="status">Загружаем историю…</p>
+            <div id="compareResult" class="compare-box" hidden></div>
             <div id="historyView" class="table-wrapper" tabindex="0" role="region" aria-label="История расписаний" hidden>
                 <table aria-labelledby="saved-title">
                     <thead>
                         <tr>
+                            <th scope="col">Сравн.</th>
                             <th scope="col">Расписание</th>
                             <th scope="col">Дата и время</th>
                             <th scope="col">Алгоритм</th>
                             <th scope="col">Занятий</th>
                             <th scope="col">Оценка</th>
+                            <th scope="col">Действия</th>
                         </tr>
                     </thead>
                     <tbody id="historyRows"></tbody>

@@ -1,5 +1,7 @@
 from matplotlib.figure import Figure
 
+from config import settings
+
 
 def draw_graph(results, value_key, deviation_key, title, ylabel, filename):
     figure = Figure(figsize=(5 * len(results), 5), layout="constrained")
@@ -35,16 +37,16 @@ def save_graphs(results):
     draw_graph(
         results, "mean_score", "score_std",
         "Сравнение качества расписаний", "Целевая функция",
-        "quality_comparison.png"
+        settings.experiments_dir / "quality_comparison.png"
     )
     draw_graph(
         results, "mean_time", "time_std",
         "Сравнение времени выполнения алгоритмов", "Время, сек.",
-        "time_comparison.png"
+        settings.experiments_dir / "time_comparison.png"
     )
 
 
 if __name__ == "__main__":
-    from experiment_statistics import run_all_experiments
+    from experiments.experiment_statistics import run_all_experiments
 
     save_graphs(run_all_experiments())
